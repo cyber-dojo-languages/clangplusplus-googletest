@@ -50,9 +50,19 @@ cd "googletest-${GTEST_TAG#v}"
 # -lgtest_main. A kata with no tests then pulls nothing from libgtest, so
 # gtest_main's call to testing::UnitTest::Run() is left undefined and the
 # build fails. That link failure is what turns a kata with no tests amber.
-cmake -S . -B build
+# Compile the archives as PIC so a kata can link a position-independent
+# executable even when the compiler does not default to PIE.
+cmake -S . -B build -DCMAKE_POSITION_INDEPENDENT_CODE=ON
 cmake --build build
 cmake --install build --prefix /usr
+
+# Link and run a PIE with the installed libraries in the start-point's order.
+clang++ -fPIE -pie -x c++ - -lgtest -lgtest_main -pthread -o build/pie-test <<'CPP'
+#include <gtest/gtest.h>
+TEST(Kata, Runs) { SUCCEED(); }
+CPP
+./build/pie-test
+
 cd /usr/src
 rm -rf "googletest-${GTEST_TAG#v}"
 apt-get remove --yes cmake
